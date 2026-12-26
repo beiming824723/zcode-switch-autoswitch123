@@ -1,0 +1,40 @@
+
+> zcode-switch@1.7.0-beta.1 check:i18n
+> node scripts/check-i18n-keys.mjs
+
+✓ i18n keys OK（zh/en 各 228 个，静态调用点 + 动态家族全覆盖）
+
+> zcode-switch@1.7.0-beta.1 build
+> vite build
+
+[36mvite v5.4.21 [32mbuilding for production...[36m[39m
+transforming...
+[32m✓[39m 19 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32mcaptcha.html                 [39m[1m[2m 1.01 kB[22m[1m[22m[2m │ gzip:  0.65 kB[22m
+[2mdist/[22m[32mindex.html                   [39m[1m[2m44.19 kB[22m[1m[22m[2m │ gzip: 25.37 kB[22m
+[2mdist/[22m[32msettings.html                [39m[1m[2m44.21 kB[22m[1m[22m[2m │ gzip: 25.39 kB[22m
+[2mdist/[22m[35massets/i18n-CzgxOjVY.css     [39m[1m[2m22.91 kB[22m[1m[22m[2m │ gzip:  5.12 kB[22m
+[2mdist/[22m[36massets/captcha-iquks0RD.js   [39m[1m[2m 2.27 kB[22m[1m[22m[2m │ gzip:  1.11 kB[22m
+[2mdist/[22m[36massets/ui-BWwXOKBx.js        [39m[1m[2m 8.67 kB[22m[1m[22m[2m │ gzip:  3.32 kB[22m
+[2mdist/[22m[36massets/settings-DvRPEJKl.js  [39m[1m[2m10.26 kB[22m[1m[22m[2m │ gzip:  3.28 kB[22m
+[2mdist/[22m[36massets/i18n-DPK2mtxV.js      [39m[1m[2m23.66 kB[22m[1m[22m[2m │ gzip: 10.79 kB[22m
+[2mdist/[22m[36massets/main-C0YC92ta.js      [39m[1m[2m23.92 kB[22m[1m[22m[2m │ gzip:  8.08 kB[22m
+[32m✓ built in 327ms[39m
+[1m[92m    Updating[0m crates.io index
+[1m[92m   Compiling[0m zcode-switch v1.7.0-beta.1 (D:\a\zcode-switch-autoswitch123\zcode-switch-autoswitch123\src-tauri)
+[1m[92m   Compiling[0m windows-sys v0.52.0
+[1m[91merror[E0428][0m[1m[97m: the name `PREFIX` is defined multiple times[0m
+  [1m[96m--> [0msrc\zcrypto.rs:17:1
+   [1m[96m|[0m
+[1m[96m11[0m [1m[96m|[0m pub const PREFIX: &str = "enc:v1:";
+   [1m[96m|[0m [1m[96m-----------------------------------[0m [1m[96mprevious definition of the value `PREFIX` here[0m
+[1m[96m...[0m
+[1m[96m17[0m [1m[96m|[0m pub const PREFIX: &str = "enc:v1:";
+   [1m[96m|[0m [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[91m`PREFIX` redefined here[0m
+   [1m[96m|[0m
+   [1m[96m= [0m[1m[97mnote[0m: `PREFIX` must be defined only once in the value namespace of this module
+
+[1m[97mFor more information about this error, try `rustc --explain E0428`.[0m
+[1m[91merror[0m: could not compile `zcode-switch` (lib test) due to 1 previous error
