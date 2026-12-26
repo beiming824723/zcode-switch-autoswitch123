@@ -34,6 +34,8 @@ windows-sys = { version = "0.52", features = [
     "Win32_Storage_FileSystem",
     "Win32_Foundation",
     "Win32_Security",
+    # 读取 ZCode 3.18+ 存在系统凭据库里的凭据加密密钥（CredReadW）
+    "Win32_Security_Credentials",
 ] }
 
 [target.'cfg(not(windows))'.dependencies]

@@ -297,12 +297,29 @@ pub fn read_live(paths: &Paths) -> Result<Option<Value>, String> {
     }
     let raw = fs::read_to_string(paths.live_file())
         .map_err(|e| trf("err.read", &[("path", &paths.live_file().display().to_string()), ("e", &e.to_string())]))?;
-    let v: Value = serde_json::from_str(&raw)
+    let mut v: Value = serde_json::from_str(&raw)
         .map_err(|e| trf("err.bad_json", &[("path", &paths.live_file().display().to_string()), ("e", &e.to_string())]))?;
     if !v.is_object() {
         return Err(tr("err.store.not_object"));
     }
+    decrypt_live_inplace(paths, &mut v);
     Ok(Some(v))
+}
+
+/// ZCode 会把 credentials.json 里的值加密成 enc:v1 / enc:v2。这里读出来就统一解成明文，
+/// 后面的哈希比对、身份识别、额度查询、存档都只认明文；解不开的值原样保留，不会比不处理更糟。
+fn decrypt_live_inplace(paths: &Paths, v: &mut Value) {
+    let secret = zcrypto::default_secret(&paths.home);
+    let Some(map) = v.as_object_mut() else { return };
+    for val in map.values_mut() {
+        let plain = match val.as_str() {
+            Some(s) if zcrypto::is_encrypted(s) => zcrypto::decrypt_with_secret(s, &secret).ok(),
+            _ => None,
+        };
+        if let Some(plain) = plain {
+            *val = Value::String(plain);
+        }
+    }
 }
 
 pub fn read_live_config(paths: &Paths) -> Option<Value> {
@@ -1509,9 +1526,12 @@ pub fn get_state(paths: &Paths) -> Result<AppState, String> {
     let live = read_live(paths)?;
     let live_hash = live.as_ref().map(canonical_hash);
     let live_logged_in = live.as_ref().map(is_logged_in).unwrap_or(false);
-    let active_account_id = live_hash
+    // 先按凭据哈希认，认不出再按身份（邮箱 / 用户名 / user_id）认：ZCode 刷新过 token 后哈希会变
+    let active_idx = live
         .as_ref()
-        .and_then(|h| accounts.iter().find(|a| &a.hash == h).map(|a| a.id.clone()));
+        .filter(|_| live_logged_in)
+        .and_then(|v| find_same_login(v, live_hash.as_deref()?, &accounts, &paths.home));
+    let active_account_id = active_idx.map(|i| accounts[i].id.clone());
     let live_identity = live
         .as_ref()
         .filter(|_| live_logged_in)
@@ -1520,12 +1540,13 @@ pub fn get_state(paths: &Paths) -> Result<AppState, String> {
     let settings = load_settings(paths);
     let summaries = accounts
         .iter()
-        .map(|a| AccountSummary {
+        .enumerate()
+        .map(|(i, a)| AccountSummary {
             id: a.id.clone(),
             name: a.name.clone(),
             created_at: a.created_at.clone(),
             updated_at: a.updated_at.clone(),
-            is_active: live_hash.as_deref() == Some(a.hash.as_str()),
+            is_active: Some(i) == active_idx,
             has_config: a.config.is_some(),
             has_user_info: crate::claim::telemetry_user_id(&paths.home, &a.credentials).is_some(),
             jwt_expired: account_jwt_expired(&a.credentials, &paths.home),

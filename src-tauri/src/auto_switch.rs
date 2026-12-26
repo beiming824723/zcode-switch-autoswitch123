@@ -195,6 +195,10 @@ pub fn check_once() -> Result<Option<Report>, String> {
             .label()
             .unwrap_or_else(|| "ZCode".to_string()),
     });
+    // 凭据里还留着解不开的密文时，查额度只会得到一个误导性的「Token 已过期」，不如直接说明白
+    if crate::zcrypto::has_opaque_encrypted(&live) {
+        return Ok(Some(rep.with_error("check_failed", &crate::i18n::tr("err.live.undecryptable"))));
+    }
 
     // 额度查询走网络，放在账号库锁之外
     let quota = match store::live_quota(&paths) {
