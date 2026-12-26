@@ -14,8 +14,6 @@ pub const PREFIX_V2: &str = "enc:v2:";
 /// source = os 时，密钥存在系统凭据库里所用的服务名
 const OS_KEYRING_SERVICE: &str = "ZCode Credential Encryption";
 
-pub const PREFIX: &str = "enc:v1:";
-
 pub fn node_platform_for<'a>(os: &'a str) -> &'a str {
     match os {
         "windows" => "win32",
