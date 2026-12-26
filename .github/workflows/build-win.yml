@@ -1,0 +1,112 @@
+name: Build (Windows · auto-switch)
+
+# 本地改过源码但没装 Rust / VS 工具链时，用这个 workflow 在云端编译：
+#   1. 把改过的仓库推到自己的 GitHub（任意分支即可，会自动触发；也可在 Actions 页手动 Run workflow）
+#   2. 跑完后在该次运行页面底部 Artifacts 里下载 zcode-switch-windows-auto-switch
+#      - zcode-switch.exe            便携版，双击即用
+#      - zcode-switch_*-setup.exe    安装包
+# test 任务会先跑 Rust 单元测试，编译不过或测试失败时不会产出 exe；
+# 失败时完整日志会发布到 build-logs-test / build-logs-build 分支，仓库公开的话不用登录就能看。
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['**']
+    tags-ignore: ['**']
+
+jobs:
+  test:
+    name: cargo test (windows)
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install frontend deps
+        run: npm ci
+
+      # generate_context! 会嵌入前端产物，所以测试前也得先 build 一次前端
+      - name: Check i18n keys, build frontend, cargo test
+        shell: bash
+        run: |
+          {
+            npm run check:i18n
+            npm run build
+            (cd src-tauri && cargo test --lib)
+          } 2>&1 | tee check.log
+
+      - name: Publish log on failure
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name ci-logbot
+          git config user.email bot@users.noreply.github.com
+          git checkout --orphan build-logs-test
+          git rm -rf -q .
+          mv check.log "test-${GITHUB_SHA}.log"
+          git add "test-${GITHUB_SHA}.log"
+          git commit -qm "log ${GITHUB_SHA}"
+          git push -q origin HEAD:build-logs-test --force
+
+  build:
+    name: tauri build (windows)
+    runs-on: windows-latest
+    needs: test
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install frontend deps
+        run: npm ci
+
+      - name: Build
+        shell: bash
+        run: npm run tauri build -- --bundles nsis 2>&1 | tee build.log
+
+      - name: Upload portable exe + installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: zcode-switch-windows-auto-switch
+          if-no-files-found: error
+          path: |
+            src-tauri/target/release/zcode-switch.exe
+            src-tauri/target/release/bundle/nsis/*-setup.exe
+
+      - name: Publish log on failure
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name ci-logbot
+          git config user.email bot@users.noreply.github.com
+          git checkout --orphan build-logs-build
+          git rm -rf -q .
+          mv build.log "build-${GITHUB_SHA}.log"
+          git add "build-${GITHUB_SHA}.log"
+          git commit -qm "log ${GITHUB_SHA}"
+          git push -q origin HEAD:build-logs-build --force
